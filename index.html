@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>מחולל קבלות למדפסת תרמית</title>
+    <!-- html2canvas library for saving as image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Varela+Round&display=swap');
+
+        :root {
+            --receipt-width: 300px;
+            --bg-color: #f1f5f9;
+            --receipt-bg: #ffffff;
+            --text-color: #111111;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Varela Round', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            padding: 8px;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 420px;
+            gap: 15px;
+            align-items: center;
+            padding-bottom: 30px;
+        }
+
+        /* Top Sticky Preview Bar for Easy Mobile Viewing */
+        .sticky-preview-box {
+            position: sticky;
+            top: 8px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            border: 1px solid #e2e8f0;
+        }
+
+        .sticky-preview-header {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .sticky-preview-header span {
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #475569;
+        }
+
+        .toggle-preview-btn {
+            background: #e2e8f0;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .receipt-container-wrapper {
+            transition: max-height 0.3s ease, opacity 0.3s ease;
+            overflow: hidden;
+            max-height: 500px;
+        }
+
+        .receipt-container-wrapper.collapsed {
+            max-height: 0;
+            opacity: 0;
+        }
+
+        /* Editor Control Panel */
+        .controls-panel {
+            background: white;
+            padding: 14px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .controls-panel h2 {
+            font-size: 1rem;
+            color: #1e293b;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 6px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .form-group label {
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #64748b;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        .form-group input, .form-group textarea {
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1rem; /* Prevents auto-zoom on iOS */
+            background: #fff;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 55px;
+        }
+
+        .items-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: #f8fafc;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .item-card {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+
+        button {
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: #2563eb;
+            color: white;
+            font-size: 0.9rem;
+            width: 100%;
+            padding: 10px;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+            font-size: 1.05rem;
+            width: 100%;
+            padding: 14px;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+            margin-top: 5px;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            border-radius: 6px;
+        }
+
+        /* Thermal Receipt Styling */
+        .receipt-wrapper {
+            background: var(--receipt-bg);
+            width: var(--receipt-width);
+            padding: 20px 14px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 13px;
+            line-height: 1.35;
+            position: relative;
+        }
+
+        .receipt-header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .receipt-header h1 {
+            font-size: 1.25rem;
+            font-weight: bold;
+            margin-bottom: 2px;
+        }
+
+        .receipt-header p {
+            font-size: 0.78rem;
+            color: #444;
+        }
+
+        .divider {
+            border: none;
+            border-top: 1px dashed #333;
+            margin: 7px 0;
+        }
+
+        .receipt-info {
+            font-size: 0.78rem;
+            margin-bottom: 7px;
+        }
+
+        .receipt-info div {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .receipt-items {
+            margin: 10px 0;
+        }
+
+        .receipt-item {
+            margin-bottom: 6px;
+        }
+
+        .receipt-item-main {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+        }
+
+        .receipt-item-addons {
+            font-size: 0.75rem;
+            color: #222;
+            padding-right: 8px;
+            white-space: pre-line;
+        }
+
+        .receipt-totals {
+            margin-top: 10px;
+            font-size: 0.82rem;
+        }
+
+        .receipt-totals div {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 3px;
+        }
+
+        .receipt-totals .total-sum {
+            font-size: 1rem;
+            font-weight: bold;
+            border-top: 1px solid #333;
+            border-bottom: 1px solid #333;
+            padding: 4px 0;
+            margin-top: 3px;
+        }
+
+        .receipt-footer {
+            text-align: center;
+            margin-top: 12px;
+            font-size: 0.75rem;
+            color: #222;
+            white-space: pre-line;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Sticky Mobile Preview Header -->
+        <div class="sticky-preview-box">
+            <div class="sticky-preview-header">
+                <span>🧾 תצוגה מקדימה (צמוד למסך)</span>
+                <button class="toggle-preview-btn" onclick="togglePreview()">הסתדר/הצג</button>
+            </div>
+            <div class="receipt-container-wrapper" id="previewWrapper">
+                <div id="receipt" class="receipt-wrapper">
+                    <div class="receipt-header">
+                        <h1 id="prevStoreName">פיצריה "לה פיצה"</h1>
+                        <p id="prevStoreDetails">סניף מרכז תל אביב</p>
+                    </div>
+                    
+                    <hr class="divider">
+                    
+                    <div class="receipt-info">
+                        <div><span>תאריך:</span> <span id="prevDate"></span></div>
+                        <div><span>שעה:</span> <span id="prevTime"></span></div>
+                        <div><span>הזמנה:</span> <span>#8769</span></div>
+                        <div><span>לקוח:</span> <span id="prevClient">דניאל</span></div>
+                    </div>
+
+                    <hr class="divider">
+
+                    <div class="receipt-items" id="prevItemsList"></div>
+
+                    <hr class="divider">
+
+                    <div class="receipt-totals">
+                        <div><span>סה"כ מוצרים:</span> <span id="prevCount">2</span></div>
+                        <div class="total-sum"><span>סכום לתשלום:</span> <span id="prevTotal">₪180.00</span></div>
+                    </div>
+
+                    <div class="receipt-footer" id="prevFooter"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Control Panel for Editing Receipt Data -->
+        <div class="controls-panel">
+            <h2>עורך קבלה תרמית</h2>
+            
+            <div class="form-group">
+                <label>שם העסק / כותרת</label>
+                <input type="text" id="storeName" value="פיצריה &quot;לה פיצה&quot;" oninput="updateReceipt()">
+            </div>
+
+            <div class="form-group">
+                <label>כתובת / פרטים למעלה</label>
+                <input type="text" id="storeDetails" value="סניף מרכז תל אביב" oninput="updateReceipt()">
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>תאריך</label>
+                    <input type="date" id="receiptDate" oninput="updateReceipt()">
+                </div>
+                <div class="form-group">
+                    <label>שעה</label>
+                    <input type="time" id="receiptTime" oninput="updateReceipt()">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>שם הלקוח</label>
+                <input type="text" id="clientName" value="דניאל" oninput="updateReceipt()">
+            </div>
+
+            <div class="form-group">
+                <label>פריטים בקבלה</label>
+                <div class="items-container" id="itemsListContainer">
+                    <!-- Items injected via JS -->
+                </div>
+                <button class="btn-primary" onclick="addItem()" style="margin-top: 4px;">+ הוסף פריט</button>
+            </div>
+
+            <div class="form-group">
+                <label>הערות / טקסט בסוף הקבלה</label>
+                <textarea id="receiptFooterText" oninput="updateReceipt()">תודה על הזמנתך!
+שעת הכנה משוערת: 25 דקות
+נראה קרובים!</textarea>
+            </div>
+
+            <button class="btn-success" onclick="downloadReceiptImage()">שמור כתמונה 📸</button>
+        </div>
+    </div>
+
+    <script>
+        let items = [
+            {
+                name: "פיצה משפחתית #1",
+                price: 95.00,
+                addons: "• זיתים (Green Olives)\n• אקסטה גבינה (Extra Cheese)\n• שוקולד (Chocolate Spread)"
+            },
+            {
+                name: "פיצה משפחתית #2",
+                price: 75.00,
+                addons: "• פלפלים (Bell Peppers)\n• כרוב (Cabbage)"
+            }
+        ];
+
+        function initDateTime() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            document.getElementById('receiptDate').value = `${year}-${month}-${day}`;
+
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('receiptTime').value = `${hours}:${minutes}`;
+        }
+
+        function togglePreview() {
+            const wrapper = document.getElementById('previewWrapper');
+            wrapper.classList.toggle('collapsed');
+        }
+
+        function renderEditor() {
+            const container = document.getElementById('itemsListContainer');
+            container.innerHTML = '';
+            
+            items.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'item-card';
+                
+                div.innerHTML = `
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <input type="text" value="${item.name}" placeholder="שם הפריט" oninput="updateItem(${index}, 'name', this.value)" style="flex:2;">
+                        <input type="number" value="${item.price}" placeholder="מחיר" oninput="updateItem(${index}, 'price', this.value)" style="flex:1;">
+                        <button class="btn-danger" onclick="removeItem(${index})">מחק</button>
+                    </div>
+                    <textarea placeholder="תוספות (כל שורה תוספת)" oninput="updateItem(${index}, 'addons', this.value)" style="min-height: 40px; font-size: 0.9rem;">${item.addons.replaceAll('\n', '\n')}</textarea>
+                `;
+                container.appendChild(div);
+            });
+            updateReceipt();
+        }
+
+        function addItem() {
+            items.push({ name: "פריט חדש", price: 50, addons: "• תוספת כלשהי" });
+            renderEditor();
+        }
+
+        function removeItem(index) {
+            items.splice(index, 1);
+            renderEditor();
+        }
+
+        function updateItem(index, field, value) {
+            if (field === 'price') {
+                items[index][field] = parseFloat(value) || 0;
+            } else {
+                items[index][field] = value;
+            }
+            updateReceipt();
+        }
+
+        function updateReceipt() {
+            document.getElementById('prevStoreName').innerText = document.getElementById('storeName').value;
+            document.getElementById('prevStoreDetails').innerText = document.getElementById('storeDetails').value;
+            document.getElementById('prevClient').innerText = document.getElementById('clientName').value;
+            document.getElementById('prevFooter').innerText = document.getElementById('receiptFooterText').value;
+
+            const rawDate = document.getElementById('receiptDate').value;
+            if (rawDate) {
+                const [y, m, d] = rawDate.split('-');
+                document.getElementById('prevDate').innerText = `${d}/${m}/${y}`;
+            }
+
+            document.getElementById('prevTime').innerText = document.getElementById('receiptTime').value;
+
+            const itemsListEl = document.getElementById('prevItemsList');
+            itemsListEl.innerHTML = '';
+
+            let totalSum = 0;
+
+            items.forEach(item => {
+                totalSum += item.price;
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'receipt-item';
+                
+                let addonsHtml = '';
+                if (item.addons.trim() !== '') {
+                    const formattedAddons = item.addons.split('\n').map(line => line.trim()).filter(l => l).join('<br>');
+                    if (formattedAddons) {
+                        addonsHtml = `<div class="receipt-item-addons">${formattedAddons}</div>`;
+                    }
+                }
+
+                itemDiv.innerHTML = `
+                    <div class="receipt-item-main">
+                        <span>${item.name}</span>
+                        <span>₪${item.price.toFixed(2)}</span>
+                    </div>
+                    ${addonsHtml}
+                `;
+                itemsListEl.appendChild(itemDiv);
+            });
+
+            document.getElementById('prevCount').innerText = items.length;
+            document.getElementById('prevTotal').innerText = '₪' + totalSum.toFixed(2);
+        }
+
+        function downloadReceiptImage() {
+            const receiptElement = document.getElementById('receipt');
+            
+            html2canvas(receiptElement, {
+                scale: 3,
+                useCORS: true,
+                backgroundColor: "#ffffff"
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'thermal-receipt.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+
+        initDateTime();
+        renderEditor();
+    </script>
+</body>
+</html>
